@@ -1,0 +1,57 @@
+{
+  "completeness": {
+    "Completeness scores": {
+      "node_name": 1.0,
+      "node_type": 1.0,
+      "total_records": 1.0,
+      "expected_records": 1.0,
+      "missing_pct": 1.0,
+      "null_power_count": 1.0,
+      "null_field_count": 1.0,
+      "power_min_W": 1.0,
+      "power_max_W": 1.0,
+      "power_mean_W": 1.0,
+      "power_std_W": 1.0,
+      "zero_power_count": 1.0,
+      "below_idle_power_count": 1.0,
+      "above_max_power_count": 1.0,
+      "bad_power_pct": 1.0,
+      "gap_count": 1.0,
+      "max_gap_s": 1.0,
+      "total_gap_s": 1.0,
+      "cpu_power_mean_W": 1.0,
+      "mem_power_mean_W": 1.0,
+      "gpu0_power_mean_W": 0.39555555555555555
+    },
+    "Overall Completeness": 0.39555555555555555
+  },
+  "outliers": {
+    "Outlier scores": {
+      "total_records": 0.10111111111111111,
+      "expected_records": 0.0,
+      "missing_pct": 0.10111111111111111,
+      "null_power_count": 0.0,
+      "null_field_count": 0.0,
+      "power_min_W": 0.0077777777777777776,
+      "power_max_W": 0.008888888888888889,
+      "power_mean_W": 0.008888888888888889,
+      "power_std_W": 0.008888888888888889,
+      "zero_power_count": 0.0,
+      "below_idle_power_count": 0.0,
+      "above_max_power_count": 0.0,
+      "bad_power_pct": 0.0,
+      "gap_count": 0.03111111111111111,
+      "max_gap_s": 0.09444444444444444,
+      "total_gap_s": 0.09555555555555556,
+      "cpu_power_mean_W": 0.0,
+      "mem_power_mean_W": 0.0011111111111111111,
+      "gpu0_power_mean_W": 0.0044444444444444444,
+      "Overall outlier score": 0.024385964912280702
+    }
+  },
+  "duplicity": {
+    "Duplicity scores": {
+      "Overall duplicity of the dataset": 0.0
+    }
+  }
+}

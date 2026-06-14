@@ -1,0 +1,26 @@
+{
+  "completeness": {
+    "Completeness scores": {
+      "node_name": 1.0,
+      "node_type": 1.0,
+      "timestamp_s": 1.0,
+      "power_W": 1.0,
+      "cpu_power_W": 1.0,
+      "mem_power_W": 1.0,
+      "gpu0_power_W": 0.3956725838002131,
+      "temperature_C": 1.0
+    },
+    "Overall Completeness": 0.3956725838002131
+  },
+  "outliers": {
+    "Outlier scores": {
+      "timestamp_s": 0.0,
+      "power_W": 0.14431957394866204,
+      "cpu_power_W": 8.196703153072323e-05,
+      "mem_power_W": 0.0,
+      "gpu0_power_W": 0.0024656569214512153,
+      "temperature_C": 0.0011187392141355469,
+      "Overall outlier score": 0.024664322852629917
+    }
+  }
+}
