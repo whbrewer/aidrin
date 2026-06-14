@@ -1,0 +1,5 @@
+file_path: demos/adastra/power_timeseries.csv
+file_type: .csv
+metrics:
+  - completeness
+  - outliers

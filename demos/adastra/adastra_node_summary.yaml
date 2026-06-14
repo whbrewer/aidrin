@@ -1,0 +1,6 @@
+file_path: demos/adastra/node_summary.csv
+file_type: .csv
+metrics:
+  - completeness
+  - outliers
+  - duplicity
