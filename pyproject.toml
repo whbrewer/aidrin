@@ -28,6 +28,13 @@ aidrin = "aidrin.headless.cli:main"
 [tool.setuptools.dynamic]
 version = {attr = "aidrin._version.__version__"}
 
+[tool.setuptools.packages.find]
+include = ["aidrin*"]
+namespaces = true
+
+[tool.setuptools.package-data]
+"*" = ["*"]
+
 [tool.coverage.run]
 branch = true
 source = ["aidrin"]
