@@ -30,7 +30,7 @@ from aidrin.file_handling.file_parser import (
     SUPPORTED_FILE_TYPES,
     read_file,
 )
-from aidrin.logging import setup_logging
+from aidrin.logging import get_log_dir, setup_logging
 from aidrin.structured_data_metrics.add_noise import return_noisy_stats
 from aidrin.structured_data_metrics.class_imbalance import (
     calc_imbalance_degree,
@@ -234,7 +234,7 @@ def publications():
 # for viewing data logs
 @main.route("/view_logs")
 def view_logs():
-    log_path = os.path.join(os.path.dirname(__file__), "data", "logs", "aidrin.log")
+    log_path = os.path.join(get_log_dir(), "aidrin.log")
 
     log_rows = []
     if os.path.exists(log_path):
