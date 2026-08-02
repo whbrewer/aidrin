@@ -43,7 +43,7 @@ def main():
     args = ap.parse_args()
 
     df = pd.read_csv(args.csv_path)
-    duration = df[args.duration_col].astype(float)
+    duration = pd.to_numeric(df[args.duration_col], errors="coerce")
 
     if args.candidate_cols:
         candidates = [c.strip() for c in args.candidate_cols.split(",")]
@@ -56,7 +56,7 @@ def main():
     mask = duration > 0
     print(f"{'column':40s} {'n':>8s} {'ratio_mean':>14s} {'ratio_std':>12s} {'rel_std':>10s}  verdict")
     for col in candidates:
-        vals = df.loc[mask, col].astype(float)
+        vals = pd.to_numeric(df.loc[mask, col], errors="coerce")
         d = duration.loc[mask]
         valid = vals.notna() & d.notna()
         if valid.sum() < 10:
