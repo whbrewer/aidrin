@@ -422,12 +422,13 @@ def _column_key(metric_key, column, taken):
     return key
 
 
-def per_column(metric_key, result):
-    """Per-column values for *metric_key*, keyed safely and uniquely.
+def column_values(metric_key, result):
+    """Per-column numbers for *metric_key*, keyed by the real column name.
 
-    Returns an empty dict for a metric with no declared per-column mapping, and
-    skips non-finite values for the same reason :func:`project` does: MLflow
-    renders a stored NaN as ``0``.
+    Unlike :func:`per_column` the names are not sanitised, so this is for local
+    consumers (the assessment manifest) and never for a tracking server. Same
+    filtering as :func:`per_column`: undeclared metrics, aggregates, non-numbers
+    and non-finite values yield nothing.
     """
     path = PER_COLUMN.get(metric_key)
     if not path:
@@ -437,7 +438,7 @@ def per_column(metric_key, result):
     if not isinstance(mapping, dict):
         return {}
 
-    out, taken = {}, {}
+    out = {}
     for column, value in mapping.items():
         if str(column).strip().lower() in _AGGREGATE_KEYS:
             continue
@@ -446,6 +447,19 @@ def per_column(metric_key, result):
         value = float(value)
         if not math.isfinite(value):
             continue
+        out[str(column)] = value
+    return out
+
+
+def per_column(metric_key, result):
+    """Per-column values for *metric_key*, keyed safely and uniquely.
+
+    Returns an empty dict for a metric with no declared per-column mapping, and
+    skips non-finite values for the same reason :func:`project` does: MLflow
+    renders a stored NaN as ``0``.
+    """
+    out, taken = {}, {}
+    for column, value in column_values(metric_key, result).items():
         out[_column_key(metric_key, column, taken)] = value
     return out
 
@@ -605,6 +619,7 @@ _RAW_VALUE_KEYS = (
 _VALUE_KEYED = (
     "statistical rate",
     "representation rate",
+    "probability ratio",
     "demographic disparity",
     "class distribution",
 )

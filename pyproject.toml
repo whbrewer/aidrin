@@ -129,6 +129,7 @@ include = ["aidrin*"]
 
 [tool.setuptools.package-data]
 "aidrin.agentic" = []
+"aidrin.schemas" = ["*.json"]
 
 [tool.setuptools.dynamic]
 version = {attr = "aidrin._version.__version__"}

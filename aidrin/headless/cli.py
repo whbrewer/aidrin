@@ -726,6 +726,31 @@ def _make_remote_executor(opts, on_submit=None):
     )
 
 
+def _manifest_command(args) -> None:
+    from aidrin import manifest
+
+    if args.manifest_command == "build":
+        plan, base_dir = manifest.load_plan(args.plan)
+        built = manifest.build_manifest(plan, base_dir=base_dir, include_raw=args.include_raw)
+        out = manifest.write_manifest(built, args.output)
+        _dump_result(
+            {
+                "manifest": str(out),
+                "redaction": built["redaction"],
+                "metrics": len(built["metrics"]),
+                "failed_metrics": sum(1 for m in built["metrics"] if m["status"] == "error"),
+                "findings": len(built["findings"]),
+                "roles_confirmed": built["roles"]["confirmed_by_user"],
+            }
+        )
+    elif args.manifest_command == "validate":
+        loaded = json.loads(Path(args.manifest_path).read_text(encoding="utf-8"))
+        problems = manifest.validate_manifest(loaded)
+        _dump_result({"valid": not problems, "problems": problems})
+        if problems:
+            sys.exit(1)
+
+
 def main() -> None:
     argv = sys.argv[1:]
     executor = _local_api
@@ -912,6 +937,25 @@ def main() -> None:
         help="Limit stats to N features (split evenly between numerical and categorical)"
     )
     summarize_parser.add_argument("--summary", dest="human_readable", action="store_true", help="Print human-readable table instead of JSON")
+
+    # Assessment manifest commands
+    manifest_parser = subparsers.add_parser(
+        "manifest", help="Build or validate a machine-readable assessment manifest"
+    )
+    manifest_sub = manifest_parser.add_subparsers(dest="manifest_command", required=True)
+
+    mbuild_parser = manifest_sub.add_parser(
+        "build", help="Build aidrin_assessment.json from existing metric JSON files and a plan"
+    )
+    mbuild_parser.add_argument("--plan", required=True, help="Plan file (YAML or JSON) listing the dataset and result files")
+    mbuild_parser.add_argument("-o", "--output", default="aidrin_assessment.json", help="Where to write the manifest")
+    mbuild_parser.add_argument(
+        "--include-raw", dest="include_raw", action="store_true",
+        help="Keep raw metric results (may contain cell values); default redacts them",
+    )
+
+    mvalidate_parser = manifest_sub.add_parser("validate", help="Validate a manifest against the schema")
+    mvalidate_parser.add_argument("manifest_path", help="Path to aidrin_assessment.json")
 
     # Agentic evaluation commands
     agentic_parser = subparsers.add_parser("agentic", help="Agentic evaluation commands (requires aidrin[agentic])")
@@ -1100,6 +1144,10 @@ def main() -> None:
                 _dump_result(_round_floats(result))
             else:
                 _summarize_data_quality(result)
+            return
+
+        if args.command == "manifest":
+            _manifest_command(args)
             return
 
         if args.command == "agentic":

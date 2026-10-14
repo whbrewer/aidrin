@@ -1,7 +1,7 @@
 # Assessment manifest: a machine-readable record of one AIDRIN assessment
 
 Date: 2026-10-14
-Status: Draft for review (schema only, no implementation)
+Status: Draft for review. Phase 1 (schema + `aidrin manifest build`) implemented on this branch.
 
 ## Summary
 
@@ -55,6 +55,7 @@ version.
 | `dataset.sha256` | no | Lets a consumer detect that the file changed after assessment |
 | `dataset.schema` | yes | `[{name, dtype}]`, in column order |
 | `intended_use` | no | The user's words, e.g. "train and publish" |
+| `redaction` | yes | `redacted` or `raw`; see Redaction |
 | `roles` | yes | See below; may be present with every field empty |
 | `metrics[]` | yes | One entry per metric attempted |
 | `findings[]` | no | Normalized view of `metrics[].result`; see below |
@@ -68,10 +69,15 @@ version.
   "sensitive": ["sex", "race"],
   "quasi_identifiers": ["zip", "age"],
   "id": null,
+  "batch": null,
   "confirmed_by_user": true,
   "notes": "zip treated as a quasi-identifier at the user's direction"
 }
 ```
+
+`batch` is the grouping column used for per-group checks (`--batch-column`), such as an
+acquisition group or plant id. A consumer splitting train and test needs it: duplicates that
+straddle groups leak across a split.
 
 `confirmed_by_user` is the field that matters. Privacy and fairness results are only as good
 as these roles, so a consumer must be able to tell confirmed roles from inferred ones. When
@@ -98,32 +104,52 @@ false, consumers should treat the roles as suggestions and ask.
 ### `findings[]`
 
 Metric outputs have unrelated shapes (`Overall Completeness`, `Outlier scores`,
-`Duplicate percentage`). `findings` is a flat, fixed-vocabulary view so consumers do not need
-per-metric parsing code:
+`Duplicate percentage`). `findings` is a flat, numbers-only view so consumers do not need
+per-metric parsing code. It reuses the projection AIDRIN already maintains for MLflow
+(`aidrin/telemetry/redaction.py`: `HEADLINE`, `PER_COLUMN`, `project()`), so the names are the
+existing, test-protected keys instead of a second vocabulary:
 
 ```json
 {
   "metric": "outliers",
   "scope": "column",
-  "column": "hours_per_week",
-  "name": "outlier_proportion",
-  "value": 0.087,
+  "name": "aidrin.column.outliers",
+  "column": "frac_saturated",
+  "value": 0.19,
   "direction": "lower_is_better"
 }
 ```
 
 | Field | Values |
 |---|---|
+| `name` | Dataset scope: the `HEADLINE` key, e.g. `aidrin.quality.completeness`. Column scope: `aidrin.column.<metric>` |
 | `scope` | `dataset` or `column` |
-| `column` | present when `scope` is `column` |
-| `name` | stable snake_case id, defined per metric in `reference/metrics.md` |
+| `column` | The real column name, present when `scope` is `column` |
+| `value` | A finite number. Strings are never findings (a string can carry a cell value) |
 | `direction` | `higher_is_better`, `lower_is_better`, or `informational` |
 
-`direction` restates what `reference/metrics.md` already documents. It describes which way is
-better, not whether a value passes. No thresholds appear anywhere in the manifest.
+`direction` comes from a table in `aidrin/manifest.py` that restates the "Direction" notes in
+`reference/metrics.md`. A test requires every projected key to have an entry. It describes
+which way is better, not whether a value passes. No thresholds appear anywhere in the manifest.
 
-`findings` is derived from `metrics[].result`, never the other way round. If a metric has no
-mapping yet, it appears in `metrics` only.
+`findings` is derived from `metrics[].result`, never the other way round. A metric with no
+projection appears in `metrics` only.
+
+### Redaction
+
+`metrics[].result` is passed through `redact_result()` by default: strings, per-row detail
+lists and value-keyed mappings are removed, so duplicate-group cell values, matched PHI
+examples and exception text do not reach the manifest. The top-level `redaction` field is
+`"redacted"` or `"raw"` so a consumer knows which it has. Raw results are opt-in
+(`--include-raw`). Redaction keeps column names, because they are the keys of the per-column
+score maps. A manifest is therefore safe to share when the column names are, which is a
+decision for the data owner. A mode that strips column names is deferred.
+
+### Several tables from one source
+
+An assessment can run on derived tables, such as per-file feature tables built from an image
+directory. Write one manifest per table and set `dataset.source_path` to the shared original,
+so a consumer can tell they describe the same data.
 
 ## JSON Schema (draft 2020-12)
 
@@ -133,7 +159,7 @@ mapping yet, it appears in `metrics` only.
   "$id": "https://aidrin.dev/schema/assessment/v1",
   "title": "AIDRIN assessment manifest (v1)",
   "type": "object",
-  "required": ["schema_version", "tool", "created_at", "dataset", "roles", "metrics"],
+  "required": ["schema_version", "tool", "created_at", "dataset", "roles", "redaction", "metrics"],
   "additionalProperties": true,
   "properties": {
     "schema_version": {"const": "aidrin.assessment/v1"},
@@ -165,6 +191,7 @@ mapping yet, it appears in `metrics` only.
       }
     },
     "intended_use": {"type": ["string", "null"]},
+    "redaction": {"enum": ["redacted", "raw"]},
     "roles": {
       "type": "object",
       "required": ["confirmed_by_user"],
@@ -173,6 +200,7 @@ mapping yet, it appears in `metrics` only.
         "sensitive": {"type": "array", "items": {"type": "string"}},
         "quasi_identifiers": {"type": "array", "items": {"type": "string"}},
         "id": {"type": ["string", "null"]},
+        "batch": {"type": ["string", "null"]},
         "confirmed_by_user": {"type": "boolean"},
         "notes": {"type": ["string", "null"]}
       }
@@ -187,7 +215,7 @@ mapping yet, it appears in `metrics` only.
           "category": {"type": "string"},
           "args": {"type": "object"},
           "status": {"enum": ["ok", "error"]},
-          "result": {"type": ["object", "null"]},
+          "result": {"type": ["object", "array", "null"]},
           "error": {
             "type": ["object", "null"],
             "properties": {"type": {"type": "string"}, "message": {"type": "string"}}
@@ -206,7 +234,7 @@ mapping yet, it appears in `metrics` only.
           "scope": {"enum": ["dataset", "column"]},
           "column": {"type": "string"},
           "name": {"type": "string"},
-          "value": {"type": ["number", "integer", "string", "boolean"]},
+          "value": {"type": "number"},
           "direction": {"enum": ["higher_is_better", "lower_is_better", "informational"]}
         }
       }
@@ -245,6 +273,7 @@ mapping yet, it appears in `metrics` only.
     "id": null,
     "confirmed_by_user": true
   },
+  "redaction": "redacted",
   "metrics": [
     {"metric": "completeness", "category": "data-quality", "args": {}, "status": "ok",
      "result": {"Overall Completeness": 0.998}},
@@ -252,33 +281,62 @@ mapping yet, it appears in `metrics` only.
      "args": {"target_column": "income"}, "status": "ok", "result": {}}
   ],
   "findings": [
-    {"metric": "completeness", "scope": "dataset", "name": "overall_completeness",
+    {"metric": "completeness", "scope": "dataset", "name": "aidrin.quality.completeness",
      "value": 0.998, "direction": "higher_is_better"}
   ],
   "artifacts": {"report_md": "/data/adult_report.md"}
 }
 ```
 
+## Producing a manifest from existing results: `aidrin manifest build`
+
+Earlier assessments left only raw metric JSON. Those files record neither the metric name, nor
+its arguments, nor which table it ran on, so a manifest cannot be rebuilt from them alone.
+`aidrin manifest build` takes a small plan file that supplies that missing context:
+
+```yaml
+dataset:
+  path: aidrin_meta.csv              # table AIDRIN parsed; rows/columns/schema read from it
+  source_path: /data/RGB1-images     # original data, if path is a derived table
+intended_use: general quality check
+roles:
+  id: stem
+  batch: group
+  confirmed_by_user: true
+results:
+  - file: json/meta_completeness.json
+    metric: completeness
+  - file: json/meta_classimb_mask.json
+    metric: class-imbalance
+    args: {target_column: has_appl_mask}
+artifacts:
+  report_md: REPORT.md
+```
+
+```
+aidrin manifest build --plan plan.yaml -o aidrin_assessment.json [--include-raw]
+aidrin manifest validate aidrin_assessment.json
+```
+
+Relative paths resolve against the plan file. Roles not given in the plan are inferred from
+the metric arguments and marked `confirmed_by_user: false`. A result containing an `Error`
+key becomes `status: "error"`. `dataset.rows`, `columns` and `schema` may be supplied in the
+plan for tables too large to re-read.
+
+The live recorder (manifests written as metrics run) is phase 2. It will produce the same
+structure, so `build` stays useful for assessments that already exist.
+
 ## Open questions
 
-1. **Raw results can contain data values.** `duplicity-by-features` returns `Feature values`
-   for the largest duplicate groups, and other metrics may echo category values. A manifest
-   that travels to SetGo or a catalog could leak rows from a sensitive dataset. Options:
-   redact `result` using the existing `aidrin/telemetry/redaction.py`, or make `result`
-   opt-in with `findings` as the default shareable view. This should be decided before
-   implementation. Recommendation: redact by default.
-2. **Who writes it.** Candidates: `end_assessment` (MCP) plus an `aidrin assess-manifest`
-   CLI command, or the metric runner itself accumulating state per session. The MLflow
-   session already tracks the same set of metric calls, so reusing that hook is the likely
-   answer, but it only runs when tracking is enabled. A manifest should not depend on MLflow.
-3. **Findings vocabulary.** The `name` values need a per-metric table. Start with the
-   zero-arg quality metrics and class-imbalance, then extend, so REDI's first consumer has
-   something real to key on.
-4. **`sha256` cost.** Hashing a multi-GB file is slow. Make it opt-in, or skip it above a size
-   threshold.
-5. **Roles storage.** Should roles also live in a standalone `aidrin roles` file so they
-   survive across assessments, or only inside each manifest? Per-manifest is simpler and is
-   what this draft assumes.
+1. **Column names in a shareable manifest.** See Redaction. Decide whether a `--shareable` mode
+   that strips them is needed before any manifest is published to a catalog.
+2. **Who writes it live (phase 2).** Candidates: `end_assessment` (MCP) plus a CLI flag, or a
+   recorder hooked into `executor.run_metric`, which covers local and remote runs in one place.
+   The MLflow session tracks the same calls but only runs when tracking is enabled, and the
+   manifest must not depend on it.
+3. **`sha256` cost.** Hashing a multi-GB file is slow. The builder does not hash by default.
+4. **Roles storage.** Per-manifest, as assumed here, or also a standalone roles file that
+   survives across assessments.
 
 ## Consumers (for context, not part of this spec)
 

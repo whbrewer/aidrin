@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aidrin.dev/schema/assessment/v1",
+  "title": "AIDRIN assessment manifest (v1)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tool",
+    "created_at",
+    "dataset",
+    "roles",
+    "redaction",
+    "metrics"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "schema_version": {
+      "const": "aidrin.assessment/v1"
+    },
+    "tool": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "const": "aidrin"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "session_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "dataset": {
+      "type": "object",
+      "required": [
+        "path",
+        "format",
+        "rows",
+        "columns",
+        "schema"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "source_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "format": {
+          "type": "string"
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "columns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "dtype"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "dtype": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "intended_use": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "redaction": {
+      "enum": [
+        "redacted",
+        "raw"
+      ]
+    },
+    "roles": {
+      "type": "object",
+      "required": [
+        "confirmed_by_user"
+      ],
+      "properties": {
+        "target": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sensitive": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "quasi_identifiers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "batch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "confirmed_by_user": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "metric",
+          "status"
+        ],
+        "properties": {
+          "metric": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "args": {
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "array",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          },
+          "duration_s": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "metric",
+          "scope",
+          "name",
+          "value",
+          "direction"
+        ],
+        "properties": {
+          "metric": {
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "dataset",
+              "column"
+            ]
+          },
+          "column": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          },
+          "direction": {
+            "enum": [
+              "higher_is_better",
+              "lower_is_better",
+              "informational"
+            ]
+          }
+        }
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "properties": {
+        "report_md": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "raw_dir": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "remedied_files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
